@@ -25,6 +25,7 @@ export {
   VideoControl,
   AudioControl,
   EmbedControl,
+  convertContent,
   createCoreExtensions,
   createTableExtensions,
   tableNodeRenderers,

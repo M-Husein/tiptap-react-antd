@@ -26,6 +26,7 @@ export { TableToolbar } from "./components/RichTextEditor/controls/TableToolbar"
 export type { TableToolbarProps } from "./components/RichTextEditor/controls/TableToolbar";
 export { Image as ImageControl } from "./components/RichTextEditor/controls/Image";
 
+export { convertContent } from "./editor/content/convert";
 export { createCoreExtensions } from "./editor/extensions/core";
 export type { CoreExtensionsOptions } from "./editor/extensions/core";
 

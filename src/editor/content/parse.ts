@@ -4,6 +4,9 @@ import { assertDocShape, emptyDoc } from "./json";
 import { htmlToJson } from "./html";
 import { markdownToJson } from "./markdown";
 
+const isDocObject = (value: unknown): boolean =>
+  typeof value === "object" && value !== null && (value as JSONContent).type === "doc";
+
 /**
  * Converts a value in any public ContentFormat into the canonical Tiptap
  * JSON document. This is the single entry point RichTextEditor/Viewer use
@@ -15,6 +18,18 @@ export const parseContent = (
   extensions: AnyExtension[],
 ): JSONContent => {
   if (value == null) return emptyDoc();
+
+  // A Tiptap document object is unambiguous whatever `format` says. This
+  // happens when a consumer changes `format` and `value` in separate updates
+  // (one render sees the new format with the old JSON value); parsing that
+  // object as html/markdown would turn it into the text "[object Object]".
+  if (format !== "json" && isDocObject(value)) return assertDocShape(value);
+
+  if (format !== "json" && typeof value !== "string") {
+    throw new Error(
+      `[rte] Invalid content for format="${format}": expected a string, got ${typeof value}.`,
+    );
+  }
 
   switch (format) {
     case "json":

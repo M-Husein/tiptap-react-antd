@@ -8,6 +8,7 @@ import { createMathExtensions } from "../src/nodes/Math/extension";
 import { resolveEmbed } from "../src/nodes/Embed/security";
 import { parseContent } from "../src/editor/content/parse";
 import { serializeContent } from "../src/editor/content/serialize";
+import { convertContent } from "../src/editor/content/convert";
 
 const extensions = [
   ...createCoreExtensions(),
@@ -241,4 +242,50 @@ console.log(JSON.stringify(fromHtml, null, 2));
   assert(JSON.stringify(money).indexOf("mathInline") === -1, "\"$5 and $10\" was wrongly parsed as inline math");
 
   console.log("✔ math regression assertions passed (round trips in markdown + html; multi-line, indentation, $ fallback, currency)");
+}
+
+// Regression: format switching (task lists in Markdown, value/format mismatch, convertContent).
+{
+  const assert = (cond: unknown, msg: string) => {
+    if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
+  };
+  const task = (text: string, checked: boolean) => ({
+    type: "taskItem",
+    attrs: { checked },
+    content: [{ type: "paragraph", content: [{ type: "text", text }] }],
+  });
+  const taskDoc: any = {
+    type: "doc",
+    content: [{ type: "taskList", content: [task("done", true), task("todo", false)] }],
+  };
+
+  // 1. A checklist must survive Markdown (it used to come back as a bullet list with literal "[x] " text).
+  const md = serializeContent(taskDoc, "markdown", extensions) as string;
+  assert(md.includes("- [x] done") && md.includes("- [ ] todo"), `checklist should serialize as GFM task items, got:\n${md}`);
+  const back: any = parseContent(md, "markdown", extensions);
+  const list = back.content[0];
+  assert(list.type === "taskList", `Markdown checklist parsed as "${list.type}", expected taskList`);
+  assert(list.content.map((i: any) => i.attrs.checked).join() === "true,false", "taskItem checked state lost in Markdown round trip");
+  assert(list.content[0].content[0].content[0].text === "done", `taskItem text should not keep the "[x] " marker, got ${JSON.stringify(list.content[0].content[0].content[0].text)}`);
+  // A plain bullet list that merely starts with "[x]" in only SOME items stays a bullet list.
+  const mixed: any = parseContent("- [x] a\n- b", "markdown", extensions);
+  assert(mixed.content[0].type === "bulletList", `mixed list should stay a bulletList, got ${mixed.content[0].type}`);
+
+  // 2. A JSON document handed over while format says html/markdown must not become "[object Object]".
+  for (const fmt of ["html", "markdown"] as const) {
+    const out: any = parseContent(taskDoc, fmt, extensions);
+    assert(JSON.stringify(out).indexOf("[object Object]") === -1 && out.content[0].type === "taskList", `[${fmt}] a JSON doc value was parsed as text`);
+  }
+  let threw = false;
+  try { parseContent(42 as any, "markdown", extensions); } catch { threw = true; }
+  assert(threw, "a non-string value for format=markdown should throw a clear error");
+
+  // 3. convertContent uses the full schema (serializeContent with only extra extensions has no "doc" node).
+  for (const to of ["html", "markdown", "json"] as const) {
+    const converted = convertContent(taskDoc, "json", to, extensions);
+    const rt: any = convertContent(converted, to, "json", extensions);
+    assert(rt.content[0].type === "taskList" && rt.content[0].content.length === 2, `convertContent json -> ${to} -> json lost the checklist`);
+  }
+
+  console.log("✔ format-switching regression assertions passed (markdown task list, doc-object value, convertContent)");
 }

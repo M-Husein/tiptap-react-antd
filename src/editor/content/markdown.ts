@@ -36,9 +36,11 @@ import { serializeEmbed } from "../../nodes/Embed/markdown";
 import { serializeMath, serializeMathInline } from "../../nodes/Math/markdown";
 import { serializeCodeBlock } from "../../nodes/CodeBlock/markdown";
 import { mathMarkdownItPlugin } from "./markdown-it-math";
+import { taskListMarkdownItPlugin } from "./markdown-it-task-list";
 
 const md = new MarkdownIt({ html: true, linkify: true, breaks: false });
 md.use(mathMarkdownItPlugin);
+md.use(taskListMarkdownItPlugin);
 
 // markdown-it renders a fenced block's content with a trailing "\n" on
 // every block (`<code>…\n</code>`), because in Markdown each content line

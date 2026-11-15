@@ -23,6 +23,7 @@ import {
   AudioControl,
   EmbedControl,
   MathControl,
+  convertContent,
   createTableExtensions,
   createImageEditorExtensions,
   createImageExtensions,
@@ -268,6 +269,13 @@ export default function App() {
   const [value, setValue] = useState<string | JSONContent>(initialJson);
   const [mode, setMode] = useState<"edit" | "view">("edit");
 
+  // value and format must change together (json = object, html/markdown = string).
+  // convertContent re-encodes the current document with the full schema.
+  const changeFormat = (next: ContentFormat) => {
+    setValue(convertContent(value, format, next, editorExtensions));
+    setFormat(next);
+  };
+
   return (
     <div style={{ maxWidth: 860, margin: "40px auto", fontFamily: "sans-serif", padding: "0 16px" }}>
       <Space orientation="vertical" size="large" style={{ width: "100%" }}>
@@ -310,7 +318,7 @@ export default function App() {
           <strong>Current format:</strong> {format}
           <Space style={{ marginLeft: 12 }}>
             {(["json", "html", "markdown"] as ContentFormat[]).map((f) => (
-              <a key={f} onClick={() => setFormat(f)}>
+              <a key={f} onClick={() => changeFormat(f)}>
                 {f}
               </a>
             ))}

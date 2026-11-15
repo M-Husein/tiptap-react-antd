@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useEditor } from "@tiptap/react";
 import type { AnyExtension } from "@tiptap/core";
 import { createCoreExtensions } from "../../editor/extensions/core";
@@ -6,7 +6,7 @@ import { mergeExtensions } from "../../editor/extensions/merge";
 import { createTaskItemForEditor } from "../../editor/extensions/task-item";
 import { parseContent } from "../../editor/content/parse";
 import { serializeContent } from "../../editor/content/serialize";
-import type { ControlledContentProps } from "../../editor/types";
+import type { ContentFormat, ControlledContentProps } from "../../editor/types";
 import { RichTextEditorContext } from "./Context";
 
 export interface RichTextEditorProps extends ControlledContentProps {
@@ -54,18 +54,28 @@ export const RichTextEditor = ({
     [placeholder, extraExtensions],
   );
 
-  // Tracks the last value *we* emitted via onChange so the controlled-value
-  // sync effect below doesn't feed it straight back into setContent and
-  // clobber the user's cursor position.
-  const lastEmitted = useRef<unknown>(undefined);
+  // The (value, format) pair the editor's document currently reflects: what
+  // we were created with, what we last emitted via onChange, or what the
+  // sync effect below last applied. The effect skips when the incoming props
+  // are that same pair, so our own echo (or a no-op re-render) never goes
+  // back through setContent and clobbers the cursor. The format is part of
+  // the pair on purpose: the same document in another format is a different
+  // string, and a value that merely equals one emitted under another format
+  // must still be applied.
+  const synced = useRef<{ value: unknown; format: ContentFormat }>({ value, format });
+
+  // Parsed once, at creation. useEditor only reads `content` when it builds
+  // the editor; evaluating it inline re-parsed (markdown-it + HTML -> JSON for
+  // markdown) on every render, i.e. on every keystroke.
+  const [initialContent] = useState(() => parseContent(value, format, extensions));
 
   const editor = useEditor({
     extensions,
     editable: !readOnly,
-    content: parseContent(value, format, extensions),
+    content: initialContent,
     onUpdate: ({ editor: e }) => {
       const next = serializeContent(e.getJSON(), format, extensions);
-      lastEmitted.current = next;
+      synced.current = { value: next, format };
       onChange?.(next);
     },
   });
@@ -78,14 +88,12 @@ export const RichTextEditor = ({
   useEffect(() => {
     if (!editor || editor.isDestroyed) return;
     if (value === undefined) return;
-    if (value === lastEmitted.current) return; // our own echo, skip
-    const isSame =
-      typeof value === "string" &&
-      typeof lastEmitted.current === "string" &&
-      value === lastEmitted.current;
-    if (isSame) return;
+    if (synced.current.value === value && synced.current.format === format) return;
+    synced.current = { value, format };
     const doc = parseContent(value, format, extensions);
     editor.commands.setContent(doc, { emitUpdate: false });
+    // `extensions` is deliberately not a dependency: a new schema must not
+    // re-apply the value on its own.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editor, value, format]);
 
