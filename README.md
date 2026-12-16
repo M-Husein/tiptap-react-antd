@@ -1,5 +1,9 @@
 # @rte/react — Tiptap + Ant Design Rich Text Editor / Viewer
 
+**Respos:**
+Github: https://github.com/M-Husein/tiptap-react-antd
+Gitlab: https://gitlab.com/m.husein27/tiptap-react-antd
+
 Implementation of the agreed architecture spec. **Phase 1–3 are fully
 implemented and verified** (typechecked, built, and round-trip tested).
 **Phase 4 is implemented for Table**; **Phase 5 is implemented for Image**
